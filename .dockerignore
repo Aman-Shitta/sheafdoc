@@ -1,0 +1,9 @@
+.env
+.run
+bin
+models
+portfolio
+**/.git
+**/.DS_Store
+web/node_modules
+web/dist
