@@ -1,0 +1,14 @@
+# secrets and local state
+.env
+.run/
+# build output
+bin/
+internal/webui/dist/*
+!internal/webui/dist/placeholder.txt
+# model weights are large and have their own licences
+models/
+# the web app is a separate repository cloned into web/
+web/
+# private marketing notes
+portfolio/
+.DS_Store

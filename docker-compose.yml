@@ -1,0 +1,39 @@
+services:
+  cockroach:
+    image: cockroachdb/cockroach:latest
+    command: start-single-node --insecure --http-addr=0.0.0.0:8080
+    ports: ["127.0.0.1:26277:26257", "127.0.0.1:8087:8080"]
+    volumes: ["crdb:/cockroach/cockroach-data"]
+    healthcheck:
+      test: ["CMD", "cockroach", "sql", "--insecure", "-e", "select 1"]
+      interval: 3s
+      retries: 30
+    restart: unless-stopped
+  mongo:
+    image: mongo:8
+    ports: ["127.0.0.1:27027:27017"]
+    volumes: ["mongo:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 3s
+      retries: 30
+    restart: unless-stopped
+  # Optional containerised API: docker compose --profile app up -d --build
+  api:
+    profiles: ["app"]
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://root@cockroach:26257/sheafdoc?sslmode=disable
+      MONGO_URL: mongodb://mongo:27017
+      LLM_BASE_URL: ${LLM_BASE_URL_DOCKER:-http://host.docker.internal:8089/v1}
+      LISTEN_ADDR: 0.0.0.0:8700
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:8700:8700"]
+    depends_on:
+      cockroach: { condition: service_healthy }
+      mongo: { condition: service_healthy }
+    restart: unless-stopped
+volumes:
+  crdb:
+  mongo:
