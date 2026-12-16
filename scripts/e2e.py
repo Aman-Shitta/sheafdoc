@@ -62,7 +62,7 @@ def call(method, path, key=None, form=None, js=None, admin=False, files=None):
     try:
         with urllib.request.urlopen(urllib.request.Request(BASE + path, data, headers, method=method), timeout=120) as r:
             raw = r.read()
-            return r.status, (json.loads(raw) if "json" in r.headers.get("Content-Type", "") else raw)
+            return r.status, (json.loads(raw) if "application/json" in r.headers.get("Content-Type", "") else raw)
     except urllib.error.HTTPError as e:
         raw = e.read()
         try:
@@ -289,6 +289,16 @@ check("kb document is read", res["status"] == "complete", res.get("error"))
 check("kb document does not expire", int(str(res.get("expires_at", "0"))[:4]) > 2100, res.get("expires_at"))
 _, got = call("GET", kpath, key)
 check("kb lists its document", [x["filename"] for x in got.get("documents", [])] == ["policy.pdf"], got)
+code, ch = call("GET", kpath + "/chunks", key)
+check("kb has chunks", code == 200 and any("INV-20481" in x["text"] for x in ch["chunks"]), ch)
+check("chunks know their document and place", all(x["document"] == "policy.pdf" and x["sources"] and x["sources"][0]["bbox"] for x in ch.get("chunks", [])), ch)
+code, one = call("GET", kpath + "/chunks?document_id=" + kept["request_id"], key)
+check("chunks of one document come with page sizes", code == 200 and len(one["pages"]) == 1, one)
+code, lines = call("GET", kpath + "/chunks?format=jsonl", key)
+check("chunks export as jsonl", code == 200 and len(lines) > 0 and all(json.loads(l)["text"] for l in (lines.decode() if isinstance(lines, bytes) else json.dumps(lines)).splitlines()), lines)
+check("unknown document_id rejected", call("GET", kpath + "/chunks?document_id=nope", key)[0] == 404)
+check("bad max_chars rejected", call("GET", kpath + "/chunks?max_chars=5", key)[0] == 400)
+check("other account cannot read chunks", call("GET", kpath + "/chunks", other)[0] == 404)
 check("other account cannot read kb", call("GET", kpath, other)[0] == 404)
 check("other account cannot delete kb", call("DELETE", kpath, other)[0] == 404)
 check("other account does not see kb", call("GET", "/api/v1/kbs", other)[1]["knowledge_bases"] == [])
