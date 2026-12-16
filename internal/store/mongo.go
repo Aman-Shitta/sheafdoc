@@ -32,6 +32,7 @@ type Request struct {
 	Checkpoint string   `bson:"checkpoint,omitempty" json:"checkpoint_id,omitempty"`
 	DocType    string   `bson:"doc_type,omitempty" json:"doc_type,omitempty"` // reviewed documents: lab_report, invoice...
 	Retry      []int    `bson:"retry,omitempty" json:"-"`                     // pages to read again
+	KB         string   `bson:"kb,omitempty" json:"kb_id,omitempty"`          // knowledge base that keeps this document
 }
 
 type Doc struct {
@@ -81,6 +82,9 @@ func OpenMongo(ctx context.Context, url, db string) (*Mongo, error) {
 		return nil, err
 	}
 	if _, err := m.docs.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "expires_at", Value: 1}}}); err != nil {
+		return nil, err
+	}
+	if _, err := m.docs.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "account_id", Value: 1}, {Key: "request.kb", Value: 1}}}); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -248,7 +252,7 @@ func (m *Mongo) Statements(ctx context.Context, accountID string, ids []string) 
 }
 
 func (m *Mongo) Expired(ctx context.Context) ([]Doc, error) {
-	cur, err := m.docs.Find(ctx, bson.M{"expires_at": bson.M{"$lt": time.Now()}}, options.Find().SetLimit(100))
+	cur, err := m.docs.Find(ctx, bson.M{"expires_at": bson.M{"$lt": time.Now()}, "request.kb": bson.M{"$in": bson.A{nil, ""}}}, options.Find().SetLimit(100))
 	if err != nil {
 		return nil, err
 	}
