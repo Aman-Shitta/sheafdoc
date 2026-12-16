@@ -20,14 +20,65 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
 	nethtml "golang.org/x/net/html"
+
+	"sheafdoc/internal/layout"
 )
 
+const cropPadding = 8
+
+// Defaults are GLM-OCR's prompts. Other readers set OCR_TEXT_PROMPT and OCR_TABLE_PROMPT.
 const (
-	textPrompt  = "Text Recognition:"
-	tablePrompt = "Table Recognition:"
-	cropPadding = 8
+	defaultTextPrompt  = "Text Recognition:"
+	defaultTablePrompt = "Table Recognition:"
 )
+
+// regions: a layout model finds the blocks, and any OCR model reads each crop.
+type regionsAdapter struct{}
+
+func init() { Register("regions", regionsAdapter{}) }
+
+func (regionsAdapter) Read(ctx context.Context, e *Engine, png []byte, maxTokens int) (Reply, error) {
+	return e.readRegions(ctx, png, maxTokens)
+}
+
+func (regionsAdapter) Blocks(raw string, page, width, height int) []layout.Block {
+	return layout.Parse("chandra", raw, page, width, height) // readRegions writes the same HTML
+}
+
+// ParseLabels reads LAYOUT_LABELS, such as "Paragraph=text,TableBody=table", which
+// tells sheafdoc what another layout model's labels mean. The right-hand side is
+// one of Docling Heron's labels.
+func ParseLabels(s string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, pair := range strings.Split(s, ",") {
+		if strings.TrimSpace(pair) == "" {
+			continue
+		}
+		from, to, ok := strings.Cut(pair, "=")
+		from, to = strings.TrimSpace(from), strings.TrimSpace(to)
+		if _, known := blockLabels[to]; !ok || from == "" || !known && to != "text" {
+			return nil, fmt.Errorf("LAYOUT_LABELS: %q should look like TheirLabel=text, with a Docling label on the right", pair)
+		}
+		out[from] = to
+	}
+	return out, nil
+}
+
+// tableHTML accepts a table as HTML or as a Markdown pipe table, since OCR models
+// differ. It returns "" if the reply holds neither.
+func tableHTML(reply string) string {
+	if strings.Contains(reply, "<table") {
+		return reply
+	}
+	var out bytes.Buffer
+	if err := goldmark.New(goldmark.WithExtensions(extension.GFM)).Convert([]byte(reply), &out); err != nil || !strings.Contains(out.String(), "<table") {
+		return ""
+	}
+	return out.String()
+}
 
 type region struct {
 	Label string  `json:"label"`
@@ -68,6 +119,11 @@ func (e *Engine) detect(ctx context.Context, page []byte) ([]region, error) {
 	}
 	if err := json.Unmarshal(data, &out); err != nil {
 		return nil, err
+	}
+	for i, r := range out.Regions {
+		if to, ok := e.Labels[r.Label]; ok {
+			out.Regions[i].Label = to
+		}
 	}
 	return out.Regions, nil
 }
@@ -349,6 +405,13 @@ func (e *Engine) readRegions(ctx context.Context, page []byte, maxTokens int) (R
 	if err != nil {
 		return Reply{}, err
 	}
+	textPrompt, tablePrompt := e.TextPrompt, e.TablePrompt
+	if textPrompt == "" {
+		textPrompt = defaultTextPrompt
+	}
+	if tablePrompt == "" {
+		tablePrompt = defaultTablePrompt
+	}
 	size := img.Bounds()
 	kept, columns := twoColumn(img, dedupe(found, size))
 	if len(kept) > 0 {
@@ -400,7 +463,7 @@ func (e *Engine) readRegions(ctx context.Context, page []byte, maxTokens int) (R
 			if err != nil {
 				return Reply{}, err
 			}
-			if strings.Contains(table, "<table") {
+			if table = tableHTML(table); table != "" {
 				above, below := aroundTable(table, plain)
 				inner = paragraph(above) + respace(table, plain) + paragraph(below)
 			} else {

@@ -20,7 +20,11 @@ type Engine struct {
 	BaseURL, APIKey, Model, Kind, Prompt string
 	MaxTokens                            int
 	HTTP                                 *http.Client
-	LayoutURL                            string // layout server, for the "regions" engine
+
+	// Used by the "regions" adapter.
+	LayoutURL               string            // server that finds the blocks on a page
+	TextPrompt, TablePrompt string            // what the OCR model is asked for each crop
+	Labels                  map[string]string // the layout model's label names -> ours (see ParseLabels)
 }
 
 func New(base, key, model, kind, prompt string, maxTokens int) *Engine {
@@ -147,16 +151,8 @@ func repeating(s string) bool {
 	return false
 }
 
-// OCR reads one page image (PNG), allowing up to maxTokens of output. It streams
-// so that a page stuck in a loop is abandoned early.
-func (e *Engine) OCR(ctx context.Context, png []byte, maxTokens int) (Reply, error) {
-	if e.Kind == "regions" {
-		return e.readRegions(ctx, png, maxTokens)
-	}
-	return e.readImage(ctx, png, e.Prompt, maxTokens, nil)
-}
-
-// readImage asks the model about one image.
+// readImage asks the model about one image. It streams, so that a reply stuck
+// in a loop is abandoned early.
 func (e *Engine) readImage(ctx context.Context, png []byte, prompt string, maxTokens int, extra map[string]any) (Reply, error) {
 	if maxTokens <= 0 {
 		maxTokens = e.MaxTokens

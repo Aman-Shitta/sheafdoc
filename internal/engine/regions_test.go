@@ -11,8 +11,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"sheafdoc/internal/layout"
 )
 
 func TestArrangeReadingOrder(t *testing.T) {
@@ -191,7 +189,7 @@ func TestRegionsProduceLayoutBlocks(t *testing.T) {
 		{"table", .9, []int{100, 200, 900, 450}},
 		{"section_header", .9, []int{100, 50, 400, 100}},
 	}, func(prompt string) (string, string) {
-		if prompt == tablePrompt {
+		if prompt == defaultTablePrompt {
 			return "<table><tr><td>Item</td></tr><tr><td>BluePen</td></tr></table>", "stop"
 		}
 		return "Item Blue Pen", "stop"
@@ -200,7 +198,7 @@ func TestRegionsProduceLayoutBlocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := layout.Parse(e.Kind, r.Text, 0, 1000, 500)
+	b := e.Blocks(r.Text, 0, 1000, 500)
 	if len(b) != 2 || b[0].Label != "Section-Header" || b[1].Label != "Table" {
 		t.Fatalf("blocks = %+v", b)
 	}
