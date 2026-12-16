@@ -41,3 +41,17 @@ func TestSchemaAndCitations(t *testing.T) {
 		t.Fatal("missing required field accepted")
 	}
 }
+
+func TestPlainThousands(t *testing.T) {
+	for _, c := range []struct{ name, in, want string }{
+		{"dot grouping", "Lemon Tea 25.000 Caramel 38.000 TOTAL 63.000", "Lemon Tea 25000 Caramel 38000 TOTAL 63000"},
+		{"one stray decimal", "Qty 2.00 60.000 60.000 -60.000 5.455 60.000", "Qty 2.00 60000 60000 -60000 5455 60000"},
+		{"dot decimals", "1.000 PC x 2.00 5.000 5.30 Subtotal 7.30", "1.000 PC x 2.00 5.000 5.30 Subtotal 7.30"},
+		{"a single match", "Weight 1.250 kg", "Weight 1.250 kg"},
+		{"dates and ids", "12.03.2026 ref 10.0.0.1 a 25.000 b 38.000", "12.03.2026 ref 10.0.0.1 a 25000 b 38000"},
+	} {
+		if got := PlainThousands(c.in); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}

@@ -36,7 +36,7 @@ func TestSchemasAreValidJSON(t *testing.T) {
 }
 
 func TestInvoiceTotals(t *testing.T) {
-	ty, d := data(t, "invoice", `{"invoice_number":"A1","vendor":"Acme","items":[
+	ty, d := data(t, "invoice", `{"invoice_number":"A1","vendor":"Acme","invoice_date":"2026-03-05","items":[
 	 {"_id":"a","description":"Paper","quantity":2,"unit_price":10.5,"amount":21},
 	 {"_id":"b","description":"Ink","quantity":3,"unit_price":5,"amount":14}],
 	 "subtotal":35,"tax":3.5,"total":38.5,"junk":1}`)
@@ -121,7 +121,7 @@ func TestCleanRejectsWrongTypes(t *testing.T) {
 
 // Totals that agree are not enough when the numbers were not on the page.
 func TestUnverifiedValuesNeedReview(t *testing.T) {
-	ty, d := data(t, "invoice", `{"invoice_number":"A","vendor":"V","items":[{"_id":"r1","description":"x","amount":10}],"total":10}`)
+	ty, d := data(t, "invoice", `{"invoice_number":"A","vendor":"V","invoice_date":"2026-03-05","items":[{"_id":"r1","description":"x","amount":10}],"total":10}`)
 	r := ty.Run(d)
 	if r.State != "ok" || r.Headline != "Totals match" {
 		t.Fatalf("%+v", r)
@@ -140,5 +140,15 @@ func TestSoftColumnsDoNotAlarm(t *testing.T) {
 	got := ty.Strong([]string{"items[0].quantity", "items[0].unit_price", "items[0].amount", "total"})
 	if len(got) != 2 || got[0] != "items[0].amount" || got[1] != "total" {
 		t.Fatalf("%v", got)
+	}
+}
+
+func TestDatesThatNeedALook(t *testing.T) {
+	typ, _ := Get("receipt")
+	for date, warn := range map[string]bool{"": true, "190": true, "11-17": true, "20-11-17": false, "29/01/2018": false, "2026-03-12": false, "12 Mar 2026": false, "March 12, 2026": false} {
+		r := typ.Run(map[string]any{"date": date})
+		if got := len(r.Issues["date"]) > 0; got != warn {
+			t.Errorf("%q: warned = %v, want %v", date, got, warn)
+		}
 	}
 }

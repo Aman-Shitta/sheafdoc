@@ -5,6 +5,7 @@ package doctype
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -73,11 +74,26 @@ type Type struct {
 	run                    func(data map[string]any) Report
 }
 
+var dateLike = regexp.MustCompile(`(?i)\d{1,4}\s*[-/. ]\s*(\d{1,2}|[a-z]{3,9})\.?,?\s*[-/. ]\s*\d{2,4}|[a-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|^\d{8}$`)
+
 // Run checks data that has been through Clean.
 func (t Type) Run(data map[string]any) Report {
+	props, _ := t.properties()
 	r := t.run(data)
 	if r.Issues == nil {
 		r.Issues = map[string][]Issue{}
+	}
+	for _, k := range []string{"date", "invoice_date"} {
+		if _, has := props[k]; !has {
+			continue
+		}
+		v, _ := data[k].(string)
+		switch {
+		case strings.TrimSpace(v) == "":
+			r.Issues[k] = append(r.Issues[k], Issue{"warn", "No date was read"})
+		case !dateLike.MatchString(v):
+			r.Issues[k] = append(r.Issues[k], Issue{"warn", "This does not look like a full date"})
+		}
 	}
 	if len(list(data, t.Main)) == 0 {
 		r.State = "empty"
@@ -152,7 +168,7 @@ var Types = []Type{
 			rows("items", "Every purchased item",
 				text("description", "", false), number("quantity", "", true), number("unit_price", "", true), number("amount", "Line total", false)),
 			number("subtotal", "", true), number("discount", "", true), number("tax", "", true), number("tip", "", true),
-			number("total", "", false),
+			number("total", "The final total exactly as printed. Tax is already included in it, so never add or calculate anything. Not the cash handed over or the change", false),
 		})},
 	{Key: "payslip", Name: "Pay slip", Main: "earnings", run: payslip,
 		Description: "Salary slips: earnings less deductions, checked against gross and net pay.",

@@ -21,7 +21,8 @@ type Config struct {
 	LLMBaseURL  string
 	LLMAPIKey   string
 	LLMModel    string
-	EngineKind  string // "chandra" (layout HTML) or "markdown" (plain markdown OCR models)
+	EngineKind  string // "chandra" (layout HTML), "regions" (layout model + OCR model) or "markdown" (plain markdown)
+	LayoutURL   string // layout server, used by the regions engine
 	OCRPrompt   string // overrides the default prompt of the engine
 	ModelCredit string // attribution shown in the UI and API
 
@@ -69,6 +70,7 @@ func Load() (Config, error) {
 		LLMAPIKey:       env("LLM_API_KEY", ""),
 		LLMModel:        env("LLM_MODEL", "chandra-ocr-2"),
 		EngineKind:      env("ENGINE_KIND", "chandra"),
+		LayoutURL:       strings.TrimRight(env("LAYOUT_URL", "http://127.0.0.1:8091"), "/"),
 		OCRPrompt:       env("OCR_PROMPT", ""),
 		ModelCredit:     env("MODEL_CREDIT", "OCR by Chandra OCR 2 (Datalab), https://huggingface.co/datalab-to/chandra-ocr-2"),
 		Workers:         num("WORKERS", 2),
@@ -91,8 +93,8 @@ func Load() (Config, error) {
 	if len(c.AdminToken) < 24 {
 		return c, errors.New("ADMIN_TOKEN must be set to at least 24 characters (scripts/start.sh generates one)")
 	}
-	if c.EngineKind != "chandra" && c.EngineKind != "markdown" {
-		return c, errors.New("ENGINE_KIND must be chandra or markdown")
+	if c.EngineKind != "chandra" && c.EngineKind != "regions" && c.EngineKind != "markdown" {
+		return c, errors.New("ENGINE_KIND must be chandra, regions or markdown")
 	}
 	return c, nil
 }

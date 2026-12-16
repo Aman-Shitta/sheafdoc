@@ -90,6 +90,36 @@ func hasNumber(text string, want float64) bool {
 	return false
 }
 
+var (
+	numberToken = regexp.MustCompile(`\d[\d.,]*\d|\d`)
+	dotGrouped  = regexp.MustCompile(`^\d{1,3}(?:\.\d{3})+$`)
+	dotDecimal  = regexp.MustCompile(`^\d[\d,]*\.\d{1,2}$`)
+)
+
+// PlainThousands rewrites 63.000 as 63000 in text that groups thousands with dots,
+// as Indonesian or German receipts do. It leaves text alone unless dot grouping is
+// clearly the convention: several such numbers and hardly any dot decimals.
+func PlainThousands(text string) string {
+	grouped, decimals := 0, 0
+	for _, t := range numberToken.FindAllString(text, -1) {
+		switch {
+		case dotGrouped.MatchString(t):
+			grouped++
+		case dotDecimal.MatchString(t):
+			decimals++
+		}
+	}
+	if grouped < 2 || decimals*3 > grouped {
+		return text
+	}
+	return numberToken.ReplaceAllStringFunc(text, func(t string) string {
+		if dotGrouped.MatchString(t) {
+			return strings.ReplaceAll(t, ".", "")
+		}
+		return t
+	})
+}
+
 type Citations struct {
 	Fields     map[string][]string `json:"fields"`     // field path -> block ids containing the value
 	Unverified []string            `json:"unverified"` // values not found verbatim in the text
@@ -102,6 +132,9 @@ func Cite(value any, blocks []layout.Block) Citations {
 		raw[i] = layout.Text(b)
 		texts[i] = norm(raw[i])
 	}
+	// Numbers are compared the way extraction saw them.
+	const sep = "\x00"
+	numeric := strings.Split(PlainThousands(strings.Join(raw, sep)), sep)
 	out := Citations{Fields: map[string][]string{}, Unverified: []string{}}
 	var walk func(path string, v any)
 	walk = func(path string, v any) {
@@ -133,7 +166,7 @@ func Cite(value any, blocks []layout.Block) Citations {
 			return
 		}
 		for i, t := range texts {
-			if number != nil && hasNumber(raw[i], *number) || number == nil && strings.Contains(t, want) {
+			if number != nil && hasNumber(numeric[i], *number) || number == nil && strings.Contains(t, want) {
 				out.Fields[path] = append(out.Fields[path], blocks[i].ID)
 			}
 		}
