@@ -12,3 +12,9 @@ web/
 # private marketing notes
 portfolio/
 .DS_Store
+
+# benchmark downloads and runs
+bench/data/
+bench/results/
+__pycache__/
+.venv/

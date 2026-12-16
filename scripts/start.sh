@@ -27,6 +27,15 @@ if ! running llama; then
   echo "$ENGINE" > .run/llama.engine
 fi
 wait_for "http://127.0.0.1:$LLAMA_PORT/health" 900 llama
+if [ "$ENGINE_KIND" = regions ]; then
+  if ! running layout; then
+    "$LAYOUT_PYTHON" -c 'import torch, transformers, PIL' 2>/dev/null || {
+      echo "The layout model needs Python packages: $LAYOUT_PYTHON -m pip install -r services/layout/requirements.txt"; exit 1; }
+    LAYOUT_PORT="$LAYOUT_PORT" nohup "$LAYOUT_PYTHON" services/layout/server.py > .run/layout.log 2>&1 &
+    echo $! > .run/layout.pid
+  fi
+  wait_for "http://127.0.0.1:$LAYOUT_PORT/health" 300 layout
+fi
 
 echo "3/4 build"
 if [ -f web/package.json ]; then

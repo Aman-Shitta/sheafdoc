@@ -28,20 +28,27 @@ func main() {
 }
 
 func run() error {
+	// load confid
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
+
+	// check if tools required are not installed
 	for _, tool := range []string{"pdfinfo", "pdftoppm"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			return errors.New(tool + " not found: install poppler (brew install poppler / apt install poppler-utils)")
 		}
 	}
+
+	// creates a  notifying ocntext (for ctrl+c or  kill)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// create a context for bootup frame of 60 second
 	boot, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
+
 	db, err := store.OpenSQL(boot, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -53,14 +60,38 @@ func run() error {
 	}
 	defer mongo.Close(context.Background())
 
-	eng := engine.New(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel, cfg.EngineKind, cfg.OCRPrompt, cfg.MaxTokens)
-	extractor := engine.New(cfg.ExtractBaseURL, cfg.ExtractAPIKey, cfg.ExtractModel, cfg.EngineKind, "", cfg.MaxTokens)
+	// chnadra-ocr model engine
+	eng := engine.New(
+		cfg.LLMBaseURL,
+		cfg.LLMAPIKey,
+		cfg.LLMModel,
+		cfg.EngineKind,
+		cfg.OCRPrompt,
+		cfg.MaxTokens,
+	)
+	if cfg.EngineKind == "regions" {
+		eng.LayoutURL = cfg.LayoutURL
+	}
+
+	// extraction engine for struture data extraction
+	extractor := engine.New(
+		cfg.ExtractBaseURL,
+		cfg.ExtractAPIKey,
+		cfg.ExtractModel,
+		cfg.EngineKind,
+		"",
+		cfg.MaxTokens,
+	)
+
 	fetch := safefetch.New(cfg.AllowPrivateURL)
+
 	runner := jobs.New(cfg, db, mongo, eng, extractor, fetch)
+
 	server := &api.Server{Cfg: cfg, SQL: db, Mongo: mongo, Engine: eng, Extractor: extractor, Fetch: fetch, Jobs: runner, UI: webui.FS()}
 
 	srv := &http.Server{Addr: cfg.ListenAddr, Handler: server.Router(), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 5 * time.Minute, WriteTimeout: 5 * time.Minute, IdleTimeout: 2 * time.Minute}
+
 	done := make(chan struct{})
 	go func() {
 		runner.Run(ctx)

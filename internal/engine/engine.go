@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ type Engine struct {
 	BaseURL, APIKey, Model, Kind, Prompt string
 	MaxTokens                            int
 	HTTP                                 *http.Client
+	LayoutURL                            string // layout server, for the "regions" engine
 }
 
 func New(base, key, model, kind, prompt string, maxTokens int) *Engine {
@@ -28,7 +30,7 @@ func New(base, key, model, kind, prompt string, maxTokens int) *Engine {
 			prompt = "OCR this document page to Markdown."
 		}
 	}
-	return &Engine{base, key, model, kind, prompt, maxTokens, &http.Client{Timeout: 10 * time.Minute}}
+	return &Engine{BaseURL: base, APIKey: key, Model: model, Kind: kind, Prompt: prompt, MaxTokens: maxTokens, HTTP: &http.Client{Timeout: 10 * time.Minute}}
 }
 
 // Layout prompt and tag lists follow datalab-to/chandra (chandra/prompts.py).
@@ -84,9 +86,7 @@ func (e *Engine) chat(ctx context.Context, content any, extra map[string]any) (R
 		"max_tokens":           e.MaxTokens,
 		"chat_template_kwargs": map[string]any{"enable_thinking": false},
 	}
-	for k, v := range extra {
-		body[k] = v
-	}
+	maps.Copy(body, extra)
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return Reply{}, err
@@ -150,6 +150,14 @@ func repeating(s string) bool {
 // OCR reads one page image (PNG), allowing up to maxTokens of output. It streams
 // so that a page stuck in a loop is abandoned early.
 func (e *Engine) OCR(ctx context.Context, png []byte, maxTokens int) (Reply, error) {
+	if e.Kind == "regions" {
+		return e.readRegions(ctx, png, maxTokens)
+	}
+	return e.readImage(ctx, png, e.Prompt, maxTokens, nil)
+}
+
+// readImage asks the model about one image.
+func (e *Engine) readImage(ctx context.Context, png []byte, prompt string, maxTokens int, extra map[string]any) (Reply, error) {
 	if maxTokens <= 0 {
 		maxTokens = e.MaxTokens
 	}
@@ -157,7 +165,7 @@ func (e *Engine) OCR(ctx context.Context, png []byte, maxTokens int) (Reply, err
 		"model": e.Model,
 		"messages": []any{map[string]any{"role": "user", "content": []any{
 			map[string]any{"type": "image_url", "image_url": map[string]any{"url": "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)}},
-			map[string]any{"type": "text", "text": e.Prompt},
+			map[string]any{"type": "text", "text": prompt},
 		}}},
 		"temperature":          0,
 		"max_tokens":           maxTokens,
@@ -165,6 +173,7 @@ func (e *Engine) OCR(ctx context.Context, png []byte, maxTokens int) (Reply, err
 		"stream":               true,
 		"stream_options":       map[string]any{"include_usage": true},
 	}
+	maps.Copy(body, extra)
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return Reply{}, err
@@ -275,12 +284,21 @@ func (e *Engine) Extract(ctx context.Context, document string, schema json.RawMe
 func (e *Engine) Healthy(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, e.BaseURL+"/models", nil)
+	if e.LayoutURL != "" {
+		if err := e.ping(ctx, e.LayoutURL+"/health", ""); err != nil {
+			return fmt.Errorf("layout server: %w", err)
+		}
+	}
+	return e.ping(ctx, e.BaseURL+"/models", e.APIKey)
+}
+
+func (e *Engine) ping(ctx context.Context, url, key string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
-	if e.APIKey != "" {
-		req.Header.Set("Authorization", "Bearer "+e.APIKey)
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
 	}
 	res, err := e.HTTP.Do(req)
 	if err != nil {

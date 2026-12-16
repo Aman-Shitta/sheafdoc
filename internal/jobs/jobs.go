@@ -65,9 +65,7 @@ func (r *Runner) Wake() {
 func (r *Runner) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	for i := 0; i < r.Cfg.Workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for ctx.Err() == nil {
 				job, err := r.SQL.Claim(ctx, lease)
 				if err != nil {
@@ -83,13 +81,13 @@ func (r *Runner) Run(ctx context.Context) {
 				}
 				r.handle(ctx, job)
 			}
-		}()
+		})
 	}
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+
+	wg.Go(func() {
 		r.janitor(ctx)
-	}()
+	})
+
 	wg.Wait()
 }
 
@@ -515,7 +513,7 @@ func (r *Runner) extract(ctx context.Context, jobID, rawSchema string, pages []s
 	if m := map[string]any{}; json.Unmarshal(raw, &m) != nil || m["type"] == nil {
 		raw, _ = json.Marshal(schema)
 	}
-	reply, err := r.Extractor.Extract(ctx, text.String(), raw)
+	reply, err := r.Extractor.Extract(ctx, extract.PlainThousands(text.String()), raw)
 	if err != nil {
 		return 0, err
 	}

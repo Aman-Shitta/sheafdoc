@@ -82,6 +82,22 @@ llama-quantize chandra-bf16.gguf sheafdoc/models/chandra-ocr-2-q8_0.gguf Q8_0
 python llama.cpp/convert_hf_to_gguf.py chandra-ocr-2 --mmproj --outfile sheafdoc/models/mmproj-chandra.gguf
 ```
 
+**Heron + GLM-OCR** (Apache-2.0 + MIT, with layout boxes and row highlighting).
+Docling Heron finds the blocks on each page and GLM-OCR reads them. Convert GLM-OCR
+to GGUF, from the folder above `sheafdoc`, and install the layout model's packages:
+
+```bash
+hf download zai-org/GLM-OCR --local-dir glm-ocr
+python llama.cpp/convert_hf_to_gguf.py glm-ocr --outtype f16 --outfile sheafdoc/models/glm-ocr-f16.gguf
+python llama.cpp/convert_hf_to_gguf.py glm-ocr --mmproj --outtype f16 --outfile sheafdoc/models/mmproj-glm-ocr.gguf
+pip install -r sheafdoc/services/layout/requirements.txt   # or set LAYOUT_PYTHON to an env that has them
+
+ollama pull ibm/granite4   # field extraction
+cd sheafdoc && ENGINE=open ./scripts/start.sh
+```
+
+Heron itself (~170 MB) downloads on first start.
+
 **GLM-OCR** (MIT, faster, downloads on first start; no layout boxes, and weaker in
 our one comparison). Extraction uses a second model through Ollama:
 
