@@ -145,6 +145,7 @@ func (s *Server) Router() http.Handler {
 	v1.POST("/kbs", s.limit, s.createKB)
 	v1.GET("/kbs/:id", s.getKB)
 	v1.DELETE("/kbs/:id", s.deleteKB)
+	v1.GET("/kbs/:id/chunks", s.kbChunks)
 	v1.GET("/account", s.account)
 	v1.GET("/keys", s.listKeys)
 	v1.POST("/keys", s.limit, s.createKey)
