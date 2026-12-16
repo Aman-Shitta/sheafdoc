@@ -66,6 +66,17 @@ func (s *Server) submit(kind string) gin.HandlerFunc {
 			}
 			req.DocType = t.Key
 		}
+		if id := c.PostForm("kb_id"); id != "" {
+			if kind != "convert" {
+				fail(c, 400, "kb_id is only accepted by /convert")
+				return
+			}
+			if _, err := s.Mongo.KB(c, account, id); err != nil {
+				fail(c, 404, "kb_id not found")
+				return
+			}
+			req.KB = id
+		}
 		if kind == "extract" {
 			raw := c.PostForm("page_schema")
 			if id := c.PostForm("schema_id"); raw == "" && id != "" {
@@ -165,6 +176,9 @@ func (s *Server) submit(kind string) gin.HandlerFunc {
 		ttl := s.Cfg.ResultTTL
 		if kind == "statement" || kind == "record" {
 			ttl = s.Cfg.StatementTTL
+		}
+		if req.KB != "" {
+			ttl = 100 * 365 * 24 * time.Hour // kept until deleted
 		}
 		d := store.Doc{ID: job.ID, AccountID: account, Request: req, ExpiresAt: time.Now().Add(ttl)}
 		if data != nil {

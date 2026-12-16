@@ -275,6 +275,27 @@ check("record listed under its type", [x["type"] for x in lst["documents"]] == [
 check("not listed under another type", call("GET", "/api/v1/records?type=payslip", key)[1]["documents"] == [])
 check("delete removes record", call("DELETE", f"/api/v1/requests/{rec['request_id']}", key)[0] == 200 and call("GET", rpath, key)[0] == 410)
 
+print("knowledge bases")
+code, kb = call("POST", "/api/v1/kbs", key, js={"name": "Policies"})
+check("kb created", code == 201 and kb.get("kb_id"), kb)
+kpath = f"/api/v1/kbs/{kb.get('kb_id')}"
+check("kb needs a name", call("POST", "/api/v1/kbs", key, js={"name": " "})[0] == 400)
+check("unknown kb_id rejected", call("POST", "/api/v1/convert", key, form={"kb_id": "nope"}, files={"file": ("a.pdf", PDF)})[0] == 404)
+check("other account cannot upload into kb", call("POST", "/api/v1/convert", other, form={"kb_id": kb.get("kb_id")}, files={"file": ("a.pdf", PDF)})[0] == 404)
+code, kept = call("POST", "/api/v1/convert", key, form={"kb_id": kb.get("kb_id"), "page_range": "0"}, files={"file": ("policy.pdf", PDF)})
+check("upload into kb accepted", code == 200, kept)
+res, _ = wait(key, "convert", kept["request_id"])
+check("kb document is read", res["status"] == "complete", res.get("error"))
+check("kb document does not expire", int(str(res.get("expires_at", "0"))[:4]) > 2100, res.get("expires_at"))
+_, got = call("GET", kpath, key)
+check("kb lists its document", [x["filename"] for x in got.get("documents", [])] == ["policy.pdf"], got)
+check("other account cannot read kb", call("GET", kpath, other)[0] == 404)
+check("other account cannot delete kb", call("DELETE", kpath, other)[0] == 404)
+check("other account does not see kb", call("GET", "/api/v1/kbs", other)[1]["knowledge_bases"] == [])
+check("delete kb", call("DELETE", kpath, key)[0] == 200)
+check("kb is gone", call("GET", kpath, key)[0] == 404)
+check("its document is gone", call("GET", f"/api/v1/convert/{kept['request_id']}", key)[0] == 410)
+
 code, page = call("GET", "/")
 check("web UI is served", code == 200 and b"Paperlane" in page)
 
