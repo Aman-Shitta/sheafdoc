@@ -7,6 +7,20 @@ Bug reports, ideas and pull requests are all welcome.
 3. Run `gofmt -l internal cmd`, `make test`, and `make e2e` if you touched the API or jobs.
 4. For web changes, work in the `paperlane-web` repository and run `bun run build`.
 
+## Using a different OCR model
+
+Every OCR setup is an adapter: page image in, blocks out. Three are built in.
+
+| You have | Do this |
+|---|---|
+| A model that reads a cropped image (GLM-OCR and similar) | `ENGINE_KIND=regions`. Set `LLAMA_ARGS`, `OCR_TEXT_PROMPT` and `OCR_TABLE_PROMPT`. Tables may come back as HTML or Markdown. No code |
+| A different layout detector | `ENGINE_KIND=regions`. Serve the API in `services/layout/server.py` and set `LAYOUT_LABELS`. No code |
+| A model that returns a whole page as Markdown | `ENGINE_KIND=markdown` and `OCR_PROMPT`. No code, but no positions on the page |
+| A model with its own layout output format | Add `internal/engine/adapter_<name>.go`, implementing `Adapter`. `adapter_chandra.go` is the shortest example |
+
+`bench/` measures accuracy on public datasets. Please include the numbers in a
+pull request that adds or changes an adapter.
+
 **Never commit real documents or data.** Use made-up names and figures in tests
 and samples. `.env`, `.run/` and `models/` are ignored; keep it that way.
 

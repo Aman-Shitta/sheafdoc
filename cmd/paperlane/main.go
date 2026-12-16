@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -69,8 +72,15 @@ func run() error {
 		cfg.OCRPrompt,
 		cfg.MaxTokens,
 	)
+	// adapters register themselves, so a new one needs no change here
+	if !slices.Contains(engine.Kinds(), cfg.EngineKind) {
+		return fmt.Errorf("ENGINE_KIND must be one of: %s", strings.Join(engine.Kinds(), ", "))
+	}
 	if cfg.EngineKind == "regions" {
-		eng.LayoutURL = cfg.LayoutURL
+		eng.LayoutURL, eng.TextPrompt, eng.TablePrompt = cfg.LayoutURL, cfg.TextPrompt, cfg.TablePrompt
+		if eng.Labels, err = engine.ParseLabels(cfg.LayoutLabels); err != nil {
+			return err
+		}
 	}
 
 	// extraction engine for struture data extraction

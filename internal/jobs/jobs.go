@@ -401,7 +401,7 @@ func (r *Runner) page(ctx context.Context, jobID string, file []byte, n int, lim
 		}
 		if !reply.Truncated {
 			return tokens, true, r.Mongo.SavePage(ctx, store.Page{JobID: jobID, Number: n, Width: w, Height: h, Raw: reply.Text,
-				Blocks: layout.Parse(r.Engine.Kind, reply.Text, n, w, h)})
+				Blocks: r.Engine.Blocks(reply.Text, n, w, h)})
 		}
 		failed.Error = fmt.Sprintf("output is longer than %d tokens", limit)
 	}
