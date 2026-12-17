@@ -18,6 +18,7 @@ import (
 	"sheafdoc/internal/engine"
 	"sheafdoc/internal/jobs"
 	"sheafdoc/internal/safefetch"
+	"sheafdoc/internal/search"
 	"sheafdoc/internal/store"
 )
 
@@ -30,6 +31,7 @@ type Server struct {
 	Extractor *engine.Engine
 	Jobs      *jobs.Runner
 	UI        fs.FS
+	Embedder  *search.Embedder // nil: knowledge base search is keywords only
 
 	mu       sync.Mutex
 	limiters map[string]*rate.Limiter
@@ -146,6 +148,7 @@ func (s *Server) Router() http.Handler {
 	v1.GET("/kbs/:id", s.getKB)
 	v1.DELETE("/kbs/:id", s.deleteKB)
 	v1.GET("/kbs/:id/chunks", s.kbChunks)
+	v1.POST("/kbs/:id/search", s.limit, s.searchKB)
 	v1.GET("/account", s.account)
 	v1.GET("/keys", s.listKeys)
 	v1.POST("/keys", s.limit, s.createKey)

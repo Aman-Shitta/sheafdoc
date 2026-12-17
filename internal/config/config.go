@@ -30,6 +30,11 @@ type Config struct {
 	OCRPrompt    string // overrides the default prompt of the engine
 	ModelCredit  string // attribution shown in the UI and API
 
+	// Embeddings for knowledge base search. Without a URL, search is keywords only.
+	EmbedBaseURL string
+	EmbedAPIKey  string
+	EmbedModel   string
+
 	// Schema extraction may use a different (text) model; defaults to the OCR one.
 	ExtractBaseURL string
 	ExtractAPIKey  string
@@ -78,6 +83,9 @@ func Load() (Config, error) {
 		LayoutLabels:    env("LAYOUT_LABELS", ""),
 		TextPrompt:      env("OCR_TEXT_PROMPT", ""),
 		TablePrompt:     env("OCR_TABLE_PROMPT", ""),
+		EmbedBaseURL:    env("EMBED_BASE_URL", ""),
+		EmbedAPIKey:     env("EMBED_API_KEY", ""),
+		EmbedModel:      env("EMBED_MODEL", "bge-m3"),
 		OCRPrompt:       env("OCR_PROMPT", ""),
 		ModelCredit:     env("MODEL_CREDIT", "OCR by Chandra OCR 2 (Datalab), https://huggingface.co/datalab-to/chandra-ocr-2"),
 		Workers:         num("WORKERS", 2),
