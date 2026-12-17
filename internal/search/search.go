@@ -26,10 +26,19 @@ func words(s string) []string {
 	})
 }
 
+// stopwords are left out of queries: in a question they match almost any passage.
+var stopwords = func() map[string]bool {
+	out := map[string]bool{}
+	for _, w := range strings.Fields("a an the i me my we our you your it its is am are was were be been do does did can could will would should if of in on at to for from by with and or not no what when where which who how this that these those there have has had get") {
+		out[w] = true
+	}
+	return out
+}()
+
 // keyword ranks items by BM25. Items sharing no word with the query are left out.
 func keyword(items []Item, query string) []int {
 	const k1, b = 1.2, 0.75
-	terms := words(query)
+	terms := slices.DeleteFunc(words(query), func(w string) bool { return stopwords[w] })
 	slices.Sort(terms)
 	terms = slices.Compact(terms)
 	counts := make([]map[string]int, len(items))

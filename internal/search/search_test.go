@@ -47,6 +47,12 @@ func TestLimitAndMismatchedVectors(t *testing.T) {
 	}
 }
 
+func TestCommonWordsDoNotMatch(t *testing.T) {
+	if got := Rank(items, "what is the", nil, 5); len(got) != 0 {
+		t.Fatalf("%v", got)
+	}
+}
+
 func TestNonLatinText(t *testing.T) {
 	got := Rank([]Item{{Text: "बीमारी की छुट्टी 12 दिन"}, {Text: "travel policy"}}, "छुट्टी", nil, 5)
 	if len(got) != 1 || got[0].Item != 0 {
