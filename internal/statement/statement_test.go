@@ -34,7 +34,7 @@ func same(t *testing.T, got []string, want ...string) {
 func TestMoney(t *testing.T) {
 	for in, want := range map[string]string{
 		"18.00": "18.00", "$5,000.00": "5000.00", "-1,234.5": "-1234.50", "(12.00)": "-12.00", "12.00-": "-12.00",
-		"1,23,456.78 Dr": "-123456.78", "250.00 CR": "250.00", "1.234,56": "1234.56", "- $0.97": "-0.97", "1,234": "1234.00",
+		"1,23,456.78 Dr": "-123456.78", "250.00 CR": "250.00", "1.234,56": "1234.56", "- $0.97": "-0.97", "1,234": "1234.00", "500,25 $": "500.25", "10 750,00 $": "10750.00", "7,50": "7.50", "1,23,456": "123456.00",
 	} {
 		m, ok := ParseMoney(in)
 		if !ok || Format(m.Cents) != want {
@@ -111,5 +111,62 @@ func TestNewestFirst(t *testing.T) {
 	s := Statement{Opening: &o, Closing: &c, Rows: []Row{{ID: "1", Amount: &a, Balance: &c}, {ID: "2", Amount: &b, Balance: &d}}}
 	if r := Check(s); r.State != "balanced" {
 		t.Fatalf("%+v", r)
+	}
+}
+
+// A statement without ruled lines comes back from OCR as plain lines of text.
+func TestStatementWithoutTableBorders(t *testing.T) {
+	s := Parse([]layout.Block{block("Table", `<p>Savings Account<br/>Date Description Withdrawal (-) Deposit (+) Balance<br/><br/>Balance Brought Forward SGD 1,000.00<br/><br/>01/01/2025 Transfer in<br/>REF 8373579<br/>TO: Example Holdings<br/>250.50 1,250.50<br/><br/>12/01/2025 Card payment<br/>TO: Example Store<br/>70.25 1,180.25<br/><br/>31/01/2025 Transfer out<br/>TO: Example Power<br/>1,100.00 80.25<br/><br/>Balance Carried Forward in SGD: 1,170.25 250.50 80.25</p>`)})
+	same(t, amounts(s), "250.50", "-70.25", "-1100.00")
+	if s.Rows[0].Date != "01/01/2025" || s.Rows[0].Description != "Transfer in REF 8373579 TO: Example Holdings" {
+		t.Fatalf("first row %+v", s.Rows[0])
+	}
+	if r := Check(s); r.State != "balanced" {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestTextThatIsNotAStatementHasNoRows(t *testing.T) {
+	s := Parse([]layout.Block{block("Table", `<p>Fee schedule<br/>01/01/2025 Account keeping<br/>5.00 12.00<br/>Ask in branch for details</p>`)})
+	if len(s.Rows) != 0 {
+		t.Fatalf("rows from unrelated text: %+v", s.Rows)
+	}
+}
+
+// French headings and months, the date inside the description cell, and a page
+// where OCR dropped an empty cell so the balance landed in the credit column.
+func TestFrenchStatementWithAShiftedRow(t *testing.T) {
+	head := `<tr><td>Détails</td><td>Chèques et débits ($)</td><td>Dépôts et crédits ($)</td><td>Solde ($)</td></tr>`
+	s := Parse([]layout.Block{
+		block("Table", `<table><tr><td>Solde D'ouverture 1 janvier 2025</td><td>10 000,00 $</td></tr><tr><td>Total Crédits (1)</td><td>+ 500,25 $</td></tr><tr><td>Solde De Fermeture 31 janvier 2025</td><td>= 8 300,25 $</td></tr></table>`),
+		block("Table", `<table>`+head+`<tr><td>02 janv. 25 EPICERIE</td><td>1 200,00 $</td><td></td><td>8 800,00 $</td></tr><tr><td>06 févr. 25 DEPOT PAIE</td><td></td><td>500,25 $</td><td>9 300,25 $</td></tr></table>`),
+		block("Table", `<table>`+head+`<tr><td>21 août 25 LOYER</td><td>1 000,00</td><td>8 300,25</td><td></td></tr></table>`),
+	})
+	same(t, amounts(s), "-1200.00", "500.25", "-1000.00")
+	if s.Rows[0].Date != "02 janv. 25" || s.Rows[0].Description != "EPICERIE" || s.Rows[2].Date != "21 août 25" {
+		t.Fatalf("rows %+v", s.Rows)
+	}
+	if r := Check(s); r.State != "balanced" {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// Both a debit and a credit filled in is only reread as a shift when the balances prove it.
+func TestNoShiftWithoutProof(t *testing.T) {
+	s := Parse([]layout.Block{
+		block("Text", `<p>Opening balance: 100.00</p>`),
+		block("Table", `<table><tr><th>Date</th><th>Details</th><th>Debit</th><th>Credit</th><th>Balance</th></tr><tr><td>2 May</td><td>Odd</td><td>20.00</td><td>999.00</td><td></td></tr></table>`),
+	})
+	if len(s.Rows) != 1 || s.Rows[0].Balance != nil {
+		t.Fatalf("a balance was invented: %+v", s.Rows)
+	}
+}
+
+// Card statements print a reference line under each purchase; OCR gives it a 0.00.
+func TestReferenceLinesAreNotTransactions(t *testing.T) {
+	s := Parse([]layout.Block{block("Table", `<table><tr><th>Date</th><th>Description</th><th>Amount</th></tr><tr><td>09/01</td><td>TAXI</td><td>-31.50</td></tr><tr><td>09/01</td><td>REF:775648 airport</td><td>0.00</td></tr><tr><td>09/07</td><td>GROCER</td><td>-12.25</td></tr><tr><td>09/08</td><td>Fee waived</td><td>0.00</td></tr></table>`)})
+	same(t, amounts(s), "-31.50", "-12.25", "0.00")
+	if s.Rows[0].Description != "TAXI REF:775648 airport" {
+		t.Fatalf("reference line was not kept with its purchase: %+v", s.Rows[0])
 	}
 }

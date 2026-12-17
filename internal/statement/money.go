@@ -9,7 +9,7 @@ import (
 // Amounts are integer hundredths so that sums are exact.
 
 var (
-	plainNum    = regexp.MustCompile(`^(\d+|\d{1,3}(,\d{2,3})+)(\.\d{1,2})?$|^\.\d{1,2}$`)
+	plainNum    = regexp.MustCompile(`^(\d+|\d{1,3}(,\d{2,3})*,\d{3})(\.\d{1,2})?$|^\.\d{1,2}$`)
 	europeanNum = regexp.MustCompile(`^(\d+|\d{1,3}(\.\d{3})+),\d{2}$`)
 	currency    = strings.NewReplacer("$", "", "€", "", "£", "", "₹", "", "¥", "", "USD", "", "INR", "", "EUR", "", "GBP", "", "Rs.", "", "Rs", "", "\u00a0", "", " ", "", "−", "-")
 )
