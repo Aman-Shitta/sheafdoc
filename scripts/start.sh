@@ -37,6 +37,19 @@ if [ "$ENGINE_KIND" = regions ]; then
   wait_for "http://127.0.0.1:$LAYOUT_PORT/health" 300 layout
 fi
 
+# Search by meaning needs an embedding model. Without one, search uses keywords.
+EMBED_GGUF="${EMBED_GGUF:-models/bge-m3-q8_0.gguf}"
+if [ -z "${EMBED_BASE_URL:-}" ] && [ -f "$EMBED_GGUF" ]; then
+  EMBED_PORT="${EMBED_PORT:-8090}"
+  if ! running embed; then
+    nohup llama-server -m "$EMBED_GGUF" --embedding --host 127.0.0.1 --port "$EMBED_PORT" \
+      --parallel 1 -c 8192 -b 8192 -ub 8192 --no-webui > .run/embed.log 2>&1 &
+    echo $! > .run/embed.pid
+  fi
+  wait_for "http://127.0.0.1:$EMBED_PORT/health" 120 embed
+  export EMBED_BASE_URL="http://127.0.0.1:$EMBED_PORT/v1"
+fi
+
 echo "3/4 build"
 if [ -f web/package.json ]; then
   (cd web && bun install --silent && bun run build >/dev/null)

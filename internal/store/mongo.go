@@ -46,6 +46,7 @@ type Doc struct {
 	Boxes      map[string]statement.Box `bson:"boxes,omitempty"`      // by row _id
 	Unverified []string                 `bson:"unverified,omitempty"` // rows and fields whose values are not on the page
 	ExpiresAt  time.Time                `bson:"expires_at"`
+	Indexed    string                   `bson:"indexed,omitempty"` // search index signature, once embedded
 }
 
 type Page struct {
@@ -85,6 +86,9 @@ func OpenMongo(ctx context.Context, url, db string) (*Mongo, error) {
 		return nil, err
 	}
 	if _, err := m.docs.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "account_id", Value: 1}, {Key: "request.kb", Value: 1}}}); err != nil {
+		return nil, err
+	}
+	if _, err := m.chunks().Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "doc_id", Value: 1}}}); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -171,7 +175,8 @@ func (m *Mongo) Records(ctx context.Context, accountID string, ids []string) (ma
 
 // SetRetry records which pages the next run of a job should read again.
 func (m *Mongo) SetRetry(ctx context.Context, jobID string, pages []int) error {
-	_, err := m.docs.UpdateByID(ctx, jobID, bson.M{"$set": bson.M{"request.retry": pages}})
+	// Pages that are read again need embedding again.
+	_, err := m.docs.UpdateByID(ctx, jobID, bson.M{"$set": bson.M{"request.retry": pages}, "$unset": bson.M{"indexed": ""}})
 	return err
 }
 
@@ -201,6 +206,9 @@ func (m *Mongo) Delete(ctx context.Context, d Doc) error {
 		return err
 	}
 	if _, err := m.stmts.DeleteOne(ctx, bson.M{"_id": d.ID}); err != nil {
+		return err
+	}
+	if _, err := m.chunks().DeleteMany(ctx, bson.M{"doc_id": d.ID}); err != nil {
 		return err
 	}
 	_, err := m.docs.DeleteOne(ctx, bson.M{"_id": d.ID})

@@ -19,6 +19,7 @@ import (
 	"paperlane/internal/engine"
 	"paperlane/internal/jobs"
 	"paperlane/internal/safefetch"
+	"paperlane/internal/search"
 	"paperlane/internal/store"
 	"paperlane/internal/webui"
 )
@@ -97,7 +98,9 @@ func run() error {
 
 	runner := jobs.New(cfg, db, mongo, eng, extractor, fetch)
 
-	server := &api.Server{Cfg: cfg, SQL: db, Mongo: mongo, Engine: eng, Extractor: extractor, Fetch: fetch, Jobs: runner, UI: webui.FS()}
+	server := &api.Server{Cfg: cfg, SQL: db, Mongo: mongo, Engine: eng, Extractor: extractor, Fetch: fetch, Jobs: runner, UI: webui.FS(),
+		Embedder: search.NewEmbedder(cfg.EmbedBaseURL, cfg.EmbedAPIKey, cfg.EmbedModel)}
+	go server.RunIndexer(ctx)
 
 	srv := &http.Server{Addr: cfg.ListenAddr, Handler: server.Router(), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 5 * time.Minute, WriteTimeout: 5 * time.Minute, IdleTimeout: 2 * time.Minute}

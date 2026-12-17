@@ -98,6 +98,18 @@ cd paperlane && ENGINE=open ./scripts/start.sh
 
 Heron itself (~170 MB) downloads on first start.
 
+**Search (optional).** Knowledge bases can be searched by keyword out of the box. To
+also search by meaning, put an embedding model in `models/` and restart; `start.sh`
+picks it up. [bge-m3](https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF) (MIT, 635 MB,
+multilingual) is the default:
+
+```bash
+hf download ggml-org/bge-m3-Q8_0-GGUF bge-m3-q8_0.gguf --local-dir paperlane/models
+```
+
+Any OpenAI-compatible embeddings API works instead: set `EMBED_BASE_URL`,
+`EMBED_MODEL` and, if needed, `EMBED_API_KEY`.
+
 **GLM-OCR** (MIT, faster, downloads on first start; no layout boxes, and weaker in
 our one comparison). Extraction uses a second model through Ollama:
 
