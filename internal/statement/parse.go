@@ -34,14 +34,21 @@ type Statement struct {
 	Rows    []Row  `bson:"rows"`
 }
 
-const month = `(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?`
+// English and French month names and their abbreviations.
+const month = `(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|janv|f[ée]vr(?:ier)?|avr(?:il)?|mai|juin|juil(?:let)?|ao[ûu]t|d[ée]c(?:embre)?)\.?`
 
 var (
 	dateRe = regexp.MustCompile(`(?i)^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}([/.-]\d{2}(\d{2})?)?|\d{1,2}[ -]?` + month + `([ ,-]+\d{2}(\d{2})?)?|` + month + ` ?\d{1,2}(,? ?\d{4})?)\*?$`)
+	// A date at the start of a cell or line that goes on to describe the transaction.
+	leadingDate = regexp.MustCompile(`(?i)^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2}(?:\d{2})?|\d{1,2} ` + month + `(?: \d{2}(?:\d{2})?)?)(?:\s+(.*))?$`)
+	// An amount and the balance after it, ending a line.
+	amountBalance = regexp.MustCompile(`^(.*?)\s*(\d{1,3}(?:,\d{3})*\.\d{2})\s+(-?\d{1,3}(?:,\d{3})*\.\d{2})$`)
+	// An amount with a decimal comma: 10 750,00 or 10.750,00.
+	inlineComma = regexp.MustCompile(`[+\-−]?\s?\b\d{1,3}(?:[ .\x{00a0}\x{202f}]?\d{3})*,\d{2}\b`)
 	// An amount inside a sentence: it must show two decimals, so years and account numbers do not match.
 	inline  = regexp.MustCompile(`[(+\-−]?\s?[$€£₹]?\s?-?\d[\d,]*\.\d{2}\)?(\s?(CR|DR|Cr|Dr)\b)?-?`)
-	opening = regexp.MustCompile(`(?i)\b(beginning|opening|starting|previous)\s+balance\b|\bbalance\s+(brought\s+forward|forward)\b|\bb/f\b`)
-	closing = regexp.MustCompile(`(?i)\b(ending|closing)\s+balance\b|\bbalance\s+carried\s+forward\b`)
+	opening = regexp.MustCompile(`(?i)\b(beginning|opening|starting|previous)\s+balance\b|\bbalance\s+(brought\s+forward|forward)\b|\bb/f\b|\bsolde\s+d['’]ouverture\b`)
+	closing = regexp.MustCompile(`(?i)\b(ending|closing)\s+balance\b|\bbalance\s+carried\s+forward\b|\bsolde\s+de\s+(fermeture|cl[ôo]ture)\b`)
 	totals  = regexp.MustCompile(`(?i)\b(sub)?total\b`)
 	moneyIn = regexp.MustCompile(`(?i)\b(deposits?|credits|additions)\b`)
 	moneyOu = regexp.MustCompile(`(?i)\b(withdrawals?|debits|subtractions|checks|cheques|fees|charges|purchases|payments)\b`)
@@ -67,12 +74,12 @@ var headings = []struct {
 }{
 	{direction, regexp.MustCompile(`^(dr ?/ ?cr|cr ?/ ?dr|type)$`)},
 	{date, regexp.MustCompile(`\bdate\b`)},
-	{balance, regexp.MustCompile(`\bbalance\b`)},
+	{balance, regexp.MustCompile(`\b(balance|solde)\b`)},
 	{reference, regexp.MustCompile(`\b(ref|reference|chq|cheque|check)\b`)},
-	{debit, regexp.MustCompile(`\b(debits?|withdrawals?|paid out|money out|dr)\b`)},
-	{credit, regexp.MustCompile(`\b(credits?|deposits?|paid in|money in|cr)\b`)},
-	{amount, regexp.MustCompile(`\bamount\b`)},
-	{description, regexp.MustCompile(`\b(description|particulars|narration|details|transactions?|payee|memo|remarks)\b`)},
+	{debit, regexp.MustCompile(`\b(debits?|d[ée]bits?|withdrawals?|retraits?|paid out|money out|dr)\b`)},
+	{credit, regexp.MustCompile(`\b(credits?|cr[ée]dits?|deposits?|d[ée]p[ôo]ts?|paid in|money in|cr)\b`)},
+	{amount, regexp.MustCompile(`\b(amount|montant)\b`)},
+	{description, regexp.MustCompile(`\b(description|particulars|narration|details|d[ée]tails|libell[ée]|transactions?|payee|memo|remarks)\b`)},
 }
 
 func role(h string) column {
@@ -188,11 +195,19 @@ func (p *parser) balances(line string) {
 		if loc == nil || *x.dst != nil {
 			continue
 		}
-		found := inline.FindAllString(line[loc[1]:], -1)
+		rest := line[loc[1]:]
+		found := inline.FindAllString(rest, -1)
+		if len(found) == 0 {
+			found = inlineComma.FindAllString(rest, -1)
+		}
 		if len(found) == 0 {
 			continue
 		}
-		if m, ok := ParseMoney(found[0]); ok {
+		pick := found[0]
+		if strings.Contains(strings.ToLower(line[loc[0]:loc[1]]), "carried") {
+			pick = found[len(found)-1] // often follows the column totals
+		}
+		if m, ok := ParseMoney(pick); ok {
 			*x.dst = &m.Cents
 		}
 	}
@@ -224,6 +239,15 @@ func header(t [][]string) (int, []column) {
 		}
 		if has[date] && (has[amount] || has[debit] || has[credit]) {
 			return i, cols
+		}
+		// No date column: some banks print the date at the start of the description.
+		if has[description] && has[balance] && (has[amount] || has[debit] || has[credit]) && i+1 < len(t) {
+			for j, role := range cols {
+				if role == description && j < len(t[i+1]) && leadingDate.MatchString(t[i+1][j]) {
+					cols[j] = date
+					return i, cols
+				}
+			}
 		}
 	}
 	return -1, nil
@@ -309,6 +333,11 @@ func (p *parser) row(cells []string, cols []column, previous string, page int, b
 			if day == "" {
 				if dateRe.MatchString(c) {
 					day = strings.TrimSuffix(c, "*")
+				} else if m := leadingDate.FindStringSubmatch(c); m != nil {
+					day = m[1]
+					if m[2] != "" {
+						words = append(words, m[2])
+					}
 				} else {
 					words = append(words, c)
 				}
@@ -333,6 +362,9 @@ func (p *parser) row(cells []string, cols []column, previous string, page int, b
 			value = &m
 			sign = map[column]int{debit: -1, credit: 1}[cols[i]]
 		}
+	}
+	if m, b, ok := p.shifted(cells, cols); ok {
+		value, bal, sign, unread = &m, &b, 0, ""
 	}
 	desc := strings.Join(words, " ")
 	if day == "" && (opening.MatchString(all) || closing.MatchString(all)) {
@@ -361,6 +393,14 @@ func (p *parser) row(cells []string, cols []column, previous string, page int, b
 			return previous
 		}
 		day = previous
+	}
+	// A second line of the same transaction, such as a reference number, read with a zero amount.
+	if n := len(p.st.Rows); n > 0 && value != nil && value.Cents == 0 && bal == nil {
+		if last := &p.st.Rows[n-1]; last.Block == block && last.Date == day {
+			last.Description = strings.TrimSpace(last.Description + " " + desc)
+			last.Lines[1] = line
+			return day
+		}
 	}
 	r := Row{ID: fmt.Sprintf("r%d", len(p.st.Rows)+1), Page: page, Block: block, Date: day, Description: desc, Lines: [2]int{line, line}}
 	if bal != nil {
@@ -394,6 +434,92 @@ func (p *parser) row(cells []string, cols []column, previous string, page int, b
 	return day
 }
 
+// balanceSoFar is the balance before the next row, if the statement has said.
+func (p *parser) balanceSoFar() *int64 {
+	if n := len(p.st.Rows); n > 0 {
+		return p.st.Rows[n-1].Balance
+	}
+	return p.st.Opening
+}
+
+// shifted recognises a row where OCR dropped an empty cell, so that the amount sits
+// in the debit column and the balance in the credit column. It only says so when
+// the previous balance proves it.
+func (p *parser) shifted(cells []string, cols []column) (value, bal Money, ok bool) {
+	at := map[column]string{}
+	for i, c := range cells {
+		if i < len(cols) {
+			at[cols[i]] = strings.TrimSpace(c)
+		}
+	}
+	prev := p.balanceSoFar()
+	if prev == nil || at[balance] != "" {
+		return
+	}
+	first, ok1 := ParseMoney(at[debit])
+	second, ok2 := ParseMoney(at[credit])
+	if !ok1 || !ok2 || first.Cents <= 0 {
+		return
+	}
+	switch second.Cents - *prev {
+	case first.Cents, -first.Cents:
+		return Money{second.Cents - *prev, true}, second, true
+	}
+	return
+}
+
+// textRows reads transactions from a table that came back as lines of text: a date,
+// some description, then the amount and the new balance. Unrelated text can look
+// like that, so nothing is kept unless the balances confirm it.
+func (p *parser) textRows(lines []string, page int, block string) {
+	var rows []Row
+	var day string
+	var words []string
+	prev, proved := p.balanceSoFar(), 0
+	for n, line := range lines {
+		line = strings.Join(strings.Fields(line), " ")
+		if opening.MatchString(line) || closing.MatchString(line) {
+			day, words = "", nil
+			continue
+		}
+		if m := leadingDate.FindStringSubmatch(line); m != nil {
+			day, words, line = m[1], nil, m[2]
+		}
+		if day == "" || line == "" {
+			continue
+		}
+		m := amountBalance.FindStringSubmatch(line)
+		if m == nil {
+			words = append(words, line)
+			continue
+		}
+		if m[1] != "" {
+			words = append(words, m[1])
+		}
+		amt, ok1 := ParseMoney(m[2])
+		after, ok2 := ParseMoney(m[3])
+		if !ok1 || !ok2 {
+			continue
+		}
+		r := Row{ID: fmt.Sprintf("r%d", len(p.st.Rows)+len(rows)+1), Page: page, Block: block, Date: day,
+			Description: strings.Join(words, " "), Lines: [2]int{n, n}}
+		v, b := amt.Cents, after.Cents
+		if prev != nil && (b-*prev == v || b-*prev == -v) {
+			v = b - *prev
+			proved++
+		} else {
+			r.Guessed = true
+		}
+		r.Amount, r.Balance = &v, &b
+		prev = &b
+		rows = append(rows, r)
+		day, words = "", nil
+	}
+	if proved >= 2 || proved == 1 && len(rows) == 1 {
+		p.st.Rows = append(p.st.Rows, rows...)
+	}
+}
+
 // Parse reads the blocks of every page, in reading order.
 func Parse(blocks []layout.Block) Statement {
 	p := &parser{st: Statement{Rows: []Row{}}}
@@ -405,6 +531,9 @@ func Parse(blocks []layout.Block) Statement {
 			if b.Label == "Section-Header" || b.Label == "Caption" || b.Label == "Text" && !inline.MatchString(l) && len(l) < 50 {
 				p.heading(l)
 			}
+		}
+		if b.Label == "Table" && len(tables) == 0 {
+			p.textRows(lines, b.Page, b.ID)
 		}
 		for _, t := range tables {
 			for _, r := range t {
