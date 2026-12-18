@@ -26,6 +26,8 @@ type Row struct {
 	Guessed     bool   `bson:"guessed"`          // nothing said which way the money moved
 	Edited      bool   `bson:"edited"`
 	Lines       [2]int `bson:"lines"` // first and last line of the table it came from
+	// While parsing: the amount as printed, when it came from a single amount column.
+	printed *int64
 }
 
 type Statement struct {
@@ -50,8 +52,13 @@ var (
 	opening = regexp.MustCompile(`(?i)\b(beginning|opening|starting|previous)\s+balance\b|\bbalance\s+(brought\s+forward|forward)\b|\bb/f\b|\bsolde\s+d['’]ouverture\b`)
 	closing = regexp.MustCompile(`(?i)\b(ending|closing)\s+balance\b|\bbalance\s+carried\s+forward\b|\bsolde\s+de\s+(fermeture|cl[ôo]ture)\b`)
 	totals  = regexp.MustCompile(`(?i)\b(sub)?total\b`)
-	moneyIn = regexp.MustCompile(`(?i)\b(deposits?|credits|additions)\b`)
-	moneyOu = regexp.MustCompile(`(?i)\b(withdrawals?|debits|subtractions|checks|cheques|fees|charges|purchases|payments)\b`)
+	// "Balance as of 01.05.2025:", printed once for the start and once for the end.
+	asOf          = regexp.MustCompile(`(?i)\bbalance\s+as\s+of\s+\d{1,2}[./-]\d{1,2}[./-]\d{2}(?:\d{2})?:?`)
+	previousLabel = regexp.MustCompile(`(?i)\bprevious\s+balance\b`)
+	newLabel      = regexp.MustCompile(`(?i)^\s*new\s+balance\b`)
+	cardStatement = regexp.MustCompile(`(?i)\bminimum\s+payment\s+(due|warning)\b`)
+	moneyIn       = regexp.MustCompile(`(?i)\b(deposits?|credits|additions)\b`)
+	moneyOu       = regexp.MustCompile(`(?i)\b(withdrawals?|debits|subtractions|checks|cheques|fees|charges|purchases|payments)\b`)
 )
 
 type column int
@@ -184,9 +191,51 @@ type parser struct {
 	st      Statement
 	section int // +1 under a deposits heading, -1 under withdrawals
 	last    []column
+
+	card              bool             // the document talks about a minimum payment
+	previous, current *int64           // "Previous Balance" and "New Balance"
+	dated             []string         // "Balance as of <date>" labels, in order
+	datedValue        map[string]int64 // and the amount printed after each
+}
+
+// amountAfter is the first amount in s, with a decimal point or a decimal comma.
+func amountAfter(s string) (int64, bool) {
+	found := inlineComma.FindString(s)
+	if found == "" {
+		found = inline.FindString(s)
+	}
+	m, ok := ParseMoney(found)
+	return m.Cents, ok && found != ""
+}
+
+// summary notes the balances that only mean something together with others.
+func (p *parser) summary(line string) {
+	p.card = p.card || cardStatement.MatchString(line)
+	if loc := previousLabel.FindStringIndex(line); loc != nil && p.previous == nil {
+		if v, ok := amountAfter(line[loc[1]:]); ok {
+			p.previous = &v
+		}
+	}
+	if loc := newLabel.FindStringIndex(line); loc != nil && p.current == nil {
+		if v, ok := amountAfter(line[loc[1]:]); ok {
+			p.current = &v
+		}
+	}
+	if loc := asOf.FindStringIndex(line); loc != nil {
+		label := strings.ToLower(line[loc[0]:loc[1]])
+		if _, seen := p.datedValue[label]; !seen {
+			if v, ok := amountAfter(line[loc[1]:]); ok {
+				if p.datedValue == nil {
+					p.datedValue = map[string]int64{}
+				}
+				p.dated, p.datedValue[label] = append(p.dated, label), v
+			}
+		}
+	}
 }
 
 func (p *parser) balances(line string) {
+	p.summary(line)
 	for _, x := range []struct {
 		re  *regexp.Regexp
 		dst **int64
@@ -296,14 +345,17 @@ func (p *parser) table(t [][]string, page int, block string) {
 		if p.last == nil || len(t) == 0 || len(t[0]) != len(p.last) {
 			return
 		}
+		// A page break can leave a stray line, such as the rest of an IBAN, above the first row.
 		looks := false
-		for i, c := range p.last {
-			looks = looks || c == date && dateRe.MatchString(t[0][i])
+		for _, cells := range t[:min(len(t), 3)] {
+			for i, c := range p.last {
+				looks = looks || c == date && i < len(cells) && dateRe.MatchString(cells[i])
+			}
 		}
 		if !looks {
 			return
 		}
-		cols = p.last
+		cols, start = p.last, -1
 	}
 	p.last = cols
 	for _, g := range groups(cols) {
@@ -429,6 +481,10 @@ func (p *parser) row(cells []string, cols []column, previous string, page int, b
 	default:
 		r.Guessed = true
 	}
+	if sign == 0 && bal == nil {
+		printed := value.Cents
+		r.printed = &printed
+	}
 	r.Amount = &v
 	p.st.Rows = append(p.st.Rows, r)
 	return day
@@ -550,12 +606,63 @@ func Parse(blocks []layout.Block) Statement {
 			p.table(t, b.Page, b.ID)
 		}
 	}
+	p.finish()
 	settle(&p.st)
 	return p.st
 }
 
-// settle uses a running balance to fix the direction of guessed amounts.
+// finish applies what can only be decided once the whole statement has been read.
+func (p *parser) finish() {
+	s := &p.st
+	if len(p.dated) == 2 && s.Opening == nil && s.Closing == nil {
+		from, to := p.datedValue[p.dated[0]], p.datedValue[p.dated[1]]
+		s.Opening, s.Closing = &from, &to
+	}
+	if !p.card || p.previous == nil || p.current == nil || len(s.Rows) == 0 {
+		return
+	}
+	// A card prints what is owed: purchases positive, refunds and payments negative.
+	sum, all := int64(0), true
+	for _, r := range s.Rows {
+		if r.printed == nil {
+			all = false
+			break
+		}
+		sum += *r.printed
+	}
+	if all && sum == *p.current-*p.previous {
+		for i := range s.Rows {
+			v := -*s.Rows[i].printed
+			s.Rows[i].Amount, s.Rows[i].Guessed = &v, false
+		}
+		from, to := -*p.previous, -*p.current
+		s.Opening, s.Closing = &from, &to
+		return
+	}
+	for i, r := range s.Rows {
+		if r.printed != nil && *r.printed < 0 {
+			s.Rows[i].Guessed = true
+		}
+	}
+}
+
+// settle uses the printed balances to fix or confirm the direction of guessed amounts.
 func settle(s *Statement) {
+	if s.Opening != nil && s.Closing != nil && len(s.Rows) > 0 {
+		sum, all := *s.Opening, true
+		for _, r := range s.Rows {
+			if r.Amount == nil {
+				all = false
+				break
+			}
+			sum += *r.Amount
+		}
+		if all && sum == *s.Closing { // the amounts as read explain the closing balance
+			for i := range s.Rows {
+				s.Rows[i].Guessed = false
+			}
+		}
+	}
 	prev := s.Opening
 	for i := range s.Rows {
 		r := &s.Rows[i]

@@ -170,3 +170,44 @@ func TestReferenceLinesAreNotTransactions(t *testing.T) {
 		t.Fatalf("reference line was not kept with its purchase: %+v", s.Rows[0])
 	}
 }
+
+// A card prints purchases as positive and refunds as negative.
+func TestCardStatementRefundIsMoneyIn(t *testing.T) {
+	card := func(newBalance string) Statement {
+		return Parse([]layout.Block{
+			block("Table", `<table><tr><td>Previous Balance</td><td>1,000.00</td></tr><tr><td>Payment, Credits</td><td>-20.00</td></tr><tr><td>Purchases</td><td>+350.50</td></tr><tr><td>New Balance</td><td>`+newBalance+`</td></tr><tr><td>Minimum Payment Due</td><td>35.00</td></tr></table>`),
+			block("Table", `<table><tr><th>Date</th><th>Description</th><th>$ Amount</th></tr><tr><td>09/01</td><td>TAXI</td><td>300.25</td></tr><tr><td>09/12</td><td>REFUND</td><td>-20.00</td></tr><tr><td>09/13</td><td>COFFEE</td><td>50.25</td></tr></table>`),
+		})
+	}
+	s := card("1,330.50")
+	same(t, amounts(s), "-300.25", "20.00", "-50.25")
+	if r := Check(s); r.State != "balanced" || len(r.Issues) != 0 {
+		t.Fatalf("%+v", r)
+	}
+	// When the balances do not prove it, the refund must at least be flagged.
+	s = card("1,999.99")
+	if !s.Rows[1].Guessed {
+		t.Fatalf("an unproven negative amount on a card was not flagged: %+v", s.Rows)
+	}
+}
+
+func TestContinuationThatStartsWithAStrayLine(t *testing.T) {
+	s := Parse([]layout.Block{
+		block("Table", `<table><tr><th>Date</th><th>Counterparty</th><th>Amount</th></tr><tr><td>21.05</td><td>Shop</td><td>-4.50</td></tr></table>`),
+		block("Table", `<table><tr><td></td><td>NL54VNXX1840427254</td><td></td></tr><tr><td>22.05</td><td>Sanne</td><td>37,04 €</td></tr><tr><td>24.05</td><td>Power</td><td>-890,43 €</td></tr></table>`),
+	})
+	same(t, amounts(s), "-4.50", "37.04", "-890.43")
+}
+
+// Opening and closing printed as "Balance as of <date>". Once they prove the sum,
+// unsigned amounts need no review.
+func TestBalanceAsOfDates(t *testing.T) {
+	s := Parse([]layout.Block{
+		block("Table", `<table><tr><td>Balance as of 01.05.2025:</td><td>1.000,00 €</td></tr><tr><td>Balance as of 31.05.2025:</td><td>6.524,95 €</td></tr></table>`),
+		block("Table", `<table><tr><th>Date</th><th>Counterparty</th><th>Amount</th></tr><tr><td>09.05</td><td>Salary</td><td>5.624.95€</td></tr><tr><td>10.05</td><td>Rent</td><td>-100.00€</td></tr></table>`),
+	})
+	same(t, amounts(s), "5624.95", "-100.00")
+	if r := Check(s); r.State != "balanced" || len(r.Issues) != 0 {
+		t.Fatalf("%+v", r)
+	}
+}

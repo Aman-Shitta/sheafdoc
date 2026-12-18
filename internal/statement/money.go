@@ -11,7 +11,9 @@ import (
 var (
 	plainNum    = regexp.MustCompile(`^(\d+|\d{1,3}(,\d{2,3})*,\d{3})(\.\d{1,2})?$|^\.\d{1,2}$`)
 	europeanNum = regexp.MustCompile(`^(\d+|\d{1,3}(\.\d{3})+),\d{2}$`)
-	currency    = strings.NewReplacer("$", "", "€", "", "£", "", "₹", "", "¥", "", "USD", "", "INR", "", "EUR", "", "GBP", "", "Rs.", "", "Rs", "", "\u00a0", "", " ", "", "−", "-")
+	// 5.624,95 as OCR sometimes reads it: the decimal comma taken for another dot.
+	dottedNum = regexp.MustCompile(`^\d{1,3}(\.\d{3})+\.\d{2}$`)
+	currency  = strings.NewReplacer("$", "", "€", "", "£", "", "₹", "", "¥", "", "USD", "", "INR", "", "EUR", "", "GBP", "", "Rs.", "", "Rs", "", "\u00a0", "", " ", "", "−", "-")
 )
 
 // Money is a parsed amount. Signed reports that the text itself said which way
@@ -46,6 +48,9 @@ func ParseMoney(s string) (Money, bool) {
 		s = strings.ReplaceAll(s, ",", "")
 	case europeanNum.MatchString(s):
 		s = strings.Replace(strings.ReplaceAll(s, ".", ""), ",", ".", 1)
+	case dottedNum.MatchString(s):
+		last := strings.LastIndex(s, ".")
+		s = strings.ReplaceAll(s[:last], ".", "") + s[last:]
 	default:
 		return Money{}, false
 	}
