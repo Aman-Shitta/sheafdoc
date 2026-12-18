@@ -27,6 +27,7 @@ services:
       DATABASE_URL: postgresql://root@cockroach:26257/sheafdoc?sslmode=disable
       MONGO_URL: mongodb://mongo:27017
       LLM_BASE_URL: ${LLM_BASE_URL_DOCKER:-http://host.docker.internal:8089/v1}
+      LAYOUT_URL: ${LAYOUT_URL_DOCKER:-http://host.docker.internal:8091}
       LISTEN_ADDR: 0.0.0.0:8700
     extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["127.0.0.1:8700:8700"]
