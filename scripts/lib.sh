@@ -10,7 +10,7 @@ load_env() {
   fi
   local engine="${ENGINE:-}"
   set -a; . ./.env; set +a
-  ENGINE="${engine:-${ENGINE:-chandra}}"
+  ENGINE="${engine:-${ENGINE:-open}}"
   set -a; . "engines/$ENGINE.env"; set +a
 }
 

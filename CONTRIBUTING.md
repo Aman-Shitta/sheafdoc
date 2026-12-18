@@ -4,8 +4,13 @@ Bug reports, ideas and pull requests are all welcome.
 
 1. For anything large, open an issue first so we can agree the approach.
 2. Fork, branch, and keep each pull request to one change.
-3. Run `gofmt -l internal cmd`, `make test`, and `make e2e` if you touched the API or jobs.
-4. For web changes, work in the `paperlane-web` repository and run `bun run build`.
+3. Run `gofmt -l internal cmd` and `make test`. GitHub runs the same checks on every
+   pull request. If you touched the API, the jobs or parsing, also run `make e2e`,
+   which needs the models and databases and so cannot run in CI.
+4. For web changes, work in [paperlane-web](https://github.com/Aman-Shitta/paperlane-web)
+   and run `bun run build`.
+5. If you change how documents are read, run `bench/run.py` before and after and
+   include the numbers in your pull request.
 
 ## Using a different OCR model
 
