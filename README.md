@@ -98,7 +98,7 @@ It creates `.env` with a random admin token, starts the databases and the model
 servers, builds the app, and prints a link that signs you in:
 
 ```
-Ready:  http://127.0.0.1:8700/#key=pl_...
+Ready:  http://127.0.0.1:8700/#key=sd_...
 ```
 
 The first start downloads GLM-OCR (about 1.4 GB, by `llama-server`) and the layout
@@ -169,7 +169,7 @@ ENGINE=chandra ./scripts/start.sh
 
 ## Keys and accounts
 
-- **API key** (`pl_...`): signs in to the app and calls the API (`X-API-Key`).
+- **API key** (`sd_...`): signs in to the app and calls the API (`X-API-Key`).
   The first run creates an account called `local`; its key is in `.run/local.key`.
 - **Admin token** (`ADMIN_TOKEN` in `.env`): only for the Customers page and
   `/admin/v1`. It is not an API key.
