@@ -71,9 +71,9 @@ func num(k string, d int) int {
 func Load() (Config, error) {
 	c := Config{
 		ListenAddr:      env("LISTEN_ADDR", "127.0.0.1:8700"),
-		DatabaseURL:     env("DATABASE_URL", "postgresql://root@127.0.0.1:26277/paperlane?sslmode=disable"),
+		DatabaseURL:     env("DATABASE_URL", "postgresql://root@127.0.0.1:26277/sheafdoc?sslmode=disable"),
 		MongoURL:        env("MONGO_URL", "mongodb://127.0.0.1:27027"),
-		MongoDB:         env("MONGO_DB", "paperlane"),
+		MongoDB:         env("MONGO_DB", "sheafdoc"),
 		AdminToken:      env("ADMIN_TOKEN", ""),
 		LLMBaseURL:      strings.TrimRight(env("LLM_BASE_URL", "http://127.0.0.1:8089/v1"), "/"),
 		LLMAPIKey:       env("LLM_API_KEY", ""),

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"paperlane/internal/layout"
+	"sheafdoc/internal/layout"
 )
 
 // Source is where part of a chunk is printed, for highlighting it on the page.

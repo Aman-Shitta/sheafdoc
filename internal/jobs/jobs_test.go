@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"paperlane/internal/store"
+	"sheafdoc/internal/store"
 )
 
 func TestRetryLimits(t *testing.T) {

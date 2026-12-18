@@ -12,7 +12,7 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"paperlane/internal/layout"
+	"sheafdoc/internal/layout"
 )
 
 type noRemote struct{}

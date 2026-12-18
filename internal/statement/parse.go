@@ -11,7 +11,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	"paperlane/internal/layout"
+	"sheafdoc/internal/layout"
 )
 
 type Row struct {

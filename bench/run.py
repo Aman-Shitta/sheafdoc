@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Sends the benchmark documents through a running paperlane and scores the fields it returns.
+"""Sends the benchmark documents through a running sheafdoc and scores the fields it returns.
 
 Usage: ADMIN_TOKEN=... BASE=http://127.0.0.1:8700 python3 -I bench/run.py <label> [set ...]
 Results go to bench/results/<label>.jsonl; running again with the same label resumes.
 
 The headline number is "wrong but marked ok": a wrong field on a document that
-paperlane told the user needed no review.
+sheafdoc told the user needed no review.
 """
 import difflib, json, os, pathlib, re, statistics, sys, time, urllib.request, uuid
 from concurrent.futures import ThreadPoolExecutor

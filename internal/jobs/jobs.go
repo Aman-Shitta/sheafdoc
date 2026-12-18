@@ -18,15 +18,15 @@ import (
 
 	"github.com/google/uuid"
 
-	"paperlane/internal/config"
-	"paperlane/internal/doc"
-	"paperlane/internal/doctype"
-	"paperlane/internal/engine"
-	"paperlane/internal/extract"
-	"paperlane/internal/layout"
-	"paperlane/internal/safefetch"
-	"paperlane/internal/statement"
-	"paperlane/internal/store"
+	"sheafdoc/internal/config"
+	"sheafdoc/internal/doc"
+	"sheafdoc/internal/doctype"
+	"sheafdoc/internal/engine"
+	"sheafdoc/internal/extract"
+	"sheafdoc/internal/layout"
+	"sheafdoc/internal/safefetch"
+	"sheafdoc/internal/statement"
+	"sheafdoc/internal/store"
 )
 
 const (

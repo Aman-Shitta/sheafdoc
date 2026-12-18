@@ -13,9 +13,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"paperlane/internal/chunk"
-	"paperlane/internal/layout"
-	"paperlane/internal/store"
+	"sheafdoc/internal/chunk"
+	"sheafdoc/internal/layout"
+	"sheafdoc/internal/store"
 )
 
 func (s *Server) createKB(c *gin.Context) {

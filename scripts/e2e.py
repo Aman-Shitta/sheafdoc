@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end test against a running Paperlane (standard library only).
+"""End-to-end test against a running Sheafdoc (standard library only).
 
 Usage: scripts/e2e.py            reads ADMIN_TOKEN and LISTEN_ADDR from .env
 """
@@ -313,7 +313,7 @@ check("kb is gone", call("GET", kpath, key)[0] == 404)
 check("its document is gone", call("GET", f"/api/v1/convert/{kept['request_id']}", key)[0] == 410)
 
 code, page = call("GET", "/")
-check("web UI is served", code == 200 and b"Paperlane" in page)
+check("web UI is served", code == 200 and b"Sheafdoc" in page)
 
 print(f"\n{len(passed)} passed, {len(failed)} failed")
 raise SystemExit(1 if failed else 0)

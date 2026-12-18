@@ -5,14 +5,14 @@
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 load_env
-export DATABASE_URL="postgresql://root@127.0.0.1:26277/paperlane_demo?sslmode=disable" MONGO_DB=paperlane_demo
+export DATABASE_URL="postgresql://root@127.0.0.1:26277/sheafdoc_demo?sslmode=disable" MONGO_DB=sheafdoc_demo
 export LISTEN_ADDR=127.0.0.1:8702 PUBLIC_URL=http://127.0.0.1:8702 STATEMENT_TTL_HOURS=2160 RESULT_TTL_HOURS=2160
 base="http://$LISTEN_ADDR"
 
 if running demo; then kill "$(cat .run/demo.pid)"; while running demo; do sleep 0.2; done; fi
 [ "${1:-}" = stop ] && exit 0
-go build -o bin/paperlane-demo ./cmd/paperlane
-nohup ./bin/paperlane-demo > .run/demo.log 2>&1 &
+go build -o bin/sheafdoc-demo ./cmd/sheafdoc
+nohup ./bin/sheafdoc-demo > .run/demo.log 2>&1 &
 echo $! > .run/demo.pid
 wait_for "$base/health" 60 demo
 

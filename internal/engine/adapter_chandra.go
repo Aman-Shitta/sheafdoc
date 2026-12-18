@@ -3,7 +3,7 @@ package engine
 import (
 	"context"
 
-	"paperlane/internal/layout"
+	"sheafdoc/internal/layout"
 )
 
 // chandra: one model returns layout and text together, as HTML divs with

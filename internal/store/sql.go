@@ -157,7 +157,7 @@ func (s *SQL) CreateKey(ctx context.Context, accountID, name string) (secret str
 	if _, err = rand.Read(b); err != nil {
 		return
 	}
-	secret = "pl_" + hex.EncodeToString(b)
+	secret = "sd_" + hex.EncodeToString(b)
 	k = Key{ID: uuid.NewString(), AccountID: accountID, Name: name, Prefix: secret[:11], CreatedAt: time.Now()}
 	_, err = s.db.Exec(ctx, `INSERT INTO api_keys (id,account_id,name,prefix,hash) VALUES ($1,$2,$3,$4,$5)`,
 		k.ID, accountID, name, k.Prefix, hashKey(secret))

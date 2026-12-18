@@ -14,19 +14,19 @@ import (
 	"syscall"
 	"time"
 
-	"paperlane/internal/api"
-	"paperlane/internal/config"
-	"paperlane/internal/engine"
-	"paperlane/internal/jobs"
-	"paperlane/internal/safefetch"
-	"paperlane/internal/search"
-	"paperlane/internal/store"
-	"paperlane/internal/webui"
+	"sheafdoc/internal/api"
+	"sheafdoc/internal/config"
+	"sheafdoc/internal/engine"
+	"sheafdoc/internal/jobs"
+	"sheafdoc/internal/safefetch"
+	"sheafdoc/internal/search"
+	"sheafdoc/internal/store"
+	"sheafdoc/internal/webui"
 )
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("paperlane stopped", "err", err)
+		slog.Error("sheafdoc stopped", "err", err)
 		os.Exit(1)
 	}
 }
@@ -112,7 +112,7 @@ func run() error {
 	}()
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
-	slog.Info("paperlane listening", "addr", cfg.ListenAddr, "engine", cfg.EngineKind, "model", cfg.LLMModel)
+	slog.Info("sheafdoc listening", "addr", cfg.ListenAddr, "engine", cfg.EngineKind, "model", cfg.LLMModel)
 
 	select {
 	case err := <-errc:

@@ -12,9 +12,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/xuri/excelize/v2"
 
-	"paperlane/internal/layout"
-	"paperlane/internal/statement"
-	"paperlane/internal/store"
+	"sheafdoc/internal/layout"
+	"sheafdoc/internal/statement"
+	"sheafdoc/internal/store"
 )
 
 const maxRows = 5000

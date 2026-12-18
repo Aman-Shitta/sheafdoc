@@ -1,6 +1,6 @@
 # Third-party licences
 
-Paperlane's own code is MIT licensed (see [LICENSE](LICENSE)). The models, datasets
+Sheafdoc's own code is MIT licensed (see [LICENSE](LICENSE)). The models, datasets
 and services it runs with are not covered by that licence. This is an engineering
 summary, not legal advice.
 
@@ -35,7 +35,7 @@ forbids use, including hosted API access and use of the output:
 - **for any purpose if you provide a product or service that competes with
   Datalab's.**
 
-Using Paperlane with Chandra to sell an OCR or extraction service needs a
+Using Sheafdoc with Chandra to sell an OCR or extraction service needs a
 commercial licence from [Datalab](https://www.datalab.to/). The licence also has
 attribution and pass-through conditions; read it. This is why it is not the default.
 
@@ -48,7 +48,7 @@ you plug in.
 ## Sample documents and benchmark data
 
 The "Try a sample" documents in the web app are credited file by file in
-[`public/samples/ATTRIBUTION.md`](https://github.com/Aman-Shitta/paperlane-web/blob/main/public/samples/ATTRIBUTION.md)
+[`public/samples/ATTRIBUTION.md`](https://github.com/Aman-Shitta/sheafdoc-web/blob/main/public/samples/ATTRIBUTION.md)
 in the web repository. In short:
 
 - the `simple` ones were drawn for this project (`samples/make.py`)

@@ -15,10 +15,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/xuri/excelize/v2"
 
-	"paperlane/internal/doctype"
-	"paperlane/internal/extract"
-	"paperlane/internal/layout"
-	"paperlane/internal/store"
+	"sheafdoc/internal/doctype"
+	"sheafdoc/internal/extract"
+	"sheafdoc/internal/layout"
+	"sheafdoc/internal/store"
 )
 
 func (s *Server) listTypes(c *gin.Context) {

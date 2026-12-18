@@ -14,12 +14,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"golang.org/x/time/rate"
 
-	"paperlane/internal/config"
-	"paperlane/internal/engine"
-	"paperlane/internal/jobs"
-	"paperlane/internal/safefetch"
-	"paperlane/internal/search"
-	"paperlane/internal/store"
+	"sheafdoc/internal/config"
+	"sheafdoc/internal/engine"
+	"sheafdoc/internal/jobs"
+	"sheafdoc/internal/safefetch"
+	"sheafdoc/internal/search"
+	"sheafdoc/internal/store"
 )
 
 type Server struct {

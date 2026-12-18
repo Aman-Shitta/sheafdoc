@@ -3,7 +3,7 @@ package statement
 import (
 	"testing"
 
-	"paperlane/internal/layout"
+	"sheafdoc/internal/layout"
 )
 
 func block(label, html string) layout.Block { return layout.Block{ID: label, Label: label, HTML: html} }

@@ -10,8 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"paperlane/internal/extract"
-	"paperlane/internal/store"
+	"sheafdoc/internal/extract"
+	"sheafdoc/internal/store"
 )
 
 type named struct {

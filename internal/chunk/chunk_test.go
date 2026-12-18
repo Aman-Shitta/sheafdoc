@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"paperlane/internal/layout"
+	"sheafdoc/internal/layout"
 )
 
 func b(label string, page int, md string) layout.Block {

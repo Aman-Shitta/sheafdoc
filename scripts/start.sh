@@ -56,13 +56,13 @@ if [ -f web/package.json ]; then
   rm -rf internal/webui/dist/assets internal/webui/dist/index.html
   cp -R web/dist/. internal/webui/dist/
 else
-  echo "    web/ not found: building the API without the web app. Clone paperlane-web into web/ to include it."
+  echo "    web/ not found: building the API without the web app. Clone sheafdoc-web into web/ to include it."
 fi
-go build -o bin/paperlane ./cmd/paperlane
+go build -o bin/sheafdoc ./cmd/sheafdoc
 
 echo "4/4 API"
 stop_api
-nohup ./bin/paperlane > .run/api.log 2>&1 &
+nohup ./bin/sheafdoc > .run/api.log 2>&1 &
 echo $! > .run/api.pid
 base="http://$LISTEN_ADDR"
 wait_for "$base/health" 60 api

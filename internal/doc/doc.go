@@ -31,7 +31,7 @@ var pagesRe = regexp.MustCompile(`(?m)^Pages:\s+(\d+)`)
 func isPDF(b []byte) bool { return bytes.HasPrefix(b, []byte("%PDF-")) }
 
 func withFile(b []byte, fn func(dir, path string) error) error {
-	dir, err := os.MkdirTemp("", "paperlane-*")
+	dir, err := os.MkdirTemp("", "sheafdoc-*")
 	if err != nil {
 		return err
 	}

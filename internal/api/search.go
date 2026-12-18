@@ -11,10 +11,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"paperlane/internal/chunk"
-	"paperlane/internal/layout"
-	"paperlane/internal/search"
-	"paperlane/internal/store"
+	"sheafdoc/internal/chunk"
+	"sheafdoc/internal/layout"
+	"sheafdoc/internal/search"
+	"sheafdoc/internal/store"
 )
 
 // Chunk size used for search. It matches the default of the chunks endpoint, so a

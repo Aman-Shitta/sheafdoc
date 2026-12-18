@@ -24,7 +24,7 @@ import (
 	"github.com/yuin/goldmark/extension"
 	nethtml "golang.org/x/net/html"
 
-	"paperlane/internal/layout"
+	"sheafdoc/internal/layout"
 )
 
 const cropPadding = 8
@@ -49,7 +49,7 @@ func (regionsAdapter) Blocks(raw string, page, width, height int) []layout.Block
 }
 
 // ParseLabels reads LAYOUT_LABELS, such as "Paragraph=text,TableBody=table", which
-// tells paperlane what another layout model's labels mean. The right-hand side is
+// tells sheafdoc what another layout model's labels mean. The right-hand side is
 // one of Docling Heron's labels.
 func ParseLabels(s string) (map[string]string, error) {
 	out := map[string]string{}
@@ -86,7 +86,7 @@ type region struct {
 	BBox  []int   `json:"bbox"`
 }
 
-// Heron's labels in the vocabulary the rest of paperlane uses.
+// Heron's labels in the vocabulary the rest of sheafdoc uses.
 var blockLabels = map[string]string{
 	"caption": "Caption", "footnote": "Footnote", "formula": "Equation-Block", "list_item": "List-Group",
 	"page_footer": "Page-Footer", "page_header": "Page-Header", "picture": "Image", "section_header": "Section-Header",

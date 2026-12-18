@@ -24,7 +24,7 @@ services:
     build: .
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://root@cockroach:26257/paperlane?sslmode=disable
+      DATABASE_URL: postgresql://root@cockroach:26257/sheafdoc?sslmode=disable
       MONGO_URL: mongodb://mongo:27017
       LLM_BASE_URL: ${LLM_BASE_URL_DOCKER:-http://host.docker.internal:8089/v1}
       LAYOUT_URL: ${LAYOUT_URL_DOCKER:-http://host.docker.internal:8091}

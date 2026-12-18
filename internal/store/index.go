@@ -7,7 +7,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	"paperlane/internal/chunk"
+	"sheafdoc/internal/chunk"
 )
 
 // IndexedChunk is a chunk of a knowledge base document with its embedding.

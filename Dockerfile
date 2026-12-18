@@ -11,11 +11,11 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=web /web/dist/ internal/webui/dist/
-RUN CGO_ENABLED=0 go build -trimpath -o /paperlane ./cmd/paperlane
+RUN CGO_ENABLED=0 go build -trimpath -o /sheafdoc ./cmd/sheafdoc
 
 FROM debian:stable-slim
 RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils ca-certificates && rm -rf /var/lib/apt/lists/*
-COPY --from=api /paperlane /usr/local/bin/paperlane
+COPY --from=api /sheafdoc /usr/local/bin/sheafdoc
 USER nobody
 EXPOSE 8700
-ENTRYPOINT ["paperlane"]
+ENTRYPOINT ["sheafdoc"]

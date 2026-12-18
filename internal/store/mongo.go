@@ -10,8 +10,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	"paperlane/internal/layout"
-	"paperlane/internal/statement"
+	"sheafdoc/internal/layout"
+	"sheafdoc/internal/statement"
 )
 
 type Mongo struct {

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"paperlane/internal/statement"
+	"sheafdoc/internal/statement"
 )
 
 func list(d map[string]any, key string) []map[string]any {

@@ -5,7 +5,7 @@ import (
 	"image/color"
 	"testing"
 
-	"paperlane/internal/layout"
+	"sheafdoc/internal/layout"
 )
 
 func page() *image.Gray {

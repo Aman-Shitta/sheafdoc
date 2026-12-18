@@ -15,12 +15,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"paperlane/internal/doc"
-	"paperlane/internal/doctype"
-	"paperlane/internal/extract"
-	"paperlane/internal/layout"
-	"paperlane/internal/safefetch"
-	"paperlane/internal/store"
+	"sheafdoc/internal/doc"
+	"sheafdoc/internal/doctype"
+	"sheafdoc/internal/extract"
+	"sheafdoc/internal/layout"
+	"sheafdoc/internal/safefetch"
+	"sheafdoc/internal/store"
 )
 
 var formats = []string{"markdown", "html", "json", "chunks"}

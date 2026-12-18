@@ -7,9 +7,9 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
-	"paperlane/internal/doctype"
-	"paperlane/internal/statement"
-	"paperlane/internal/store"
+	"sheafdoc/internal/doctype"
+	"sheafdoc/internal/statement"
+	"sheafdoc/internal/store"
 )
 
 func rowsOf(t *testing.T, buf *bytes.Buffer, sheet string) [][]string {

@@ -13,9 +13,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/xuri/excelize/v2"
 
-	"paperlane/internal/doctype"
-	"paperlane/internal/statement"
-	"paperlane/internal/store"
+	"sheafdoc/internal/doctype"
+	"sheafdoc/internal/statement"
+	"sheafdoc/internal/store"
 )
 
 // How many recent requests of an account a batch export looks through.

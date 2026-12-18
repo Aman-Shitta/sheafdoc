@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"paperlane/internal/layout"
+	"sheafdoc/internal/layout"
 )
 
 // Box is where a transaction sits on its page, in page pixels. Exact is false when

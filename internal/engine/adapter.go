@@ -1,17 +1,17 @@
 package engine
 
-// An adapter is how one kind of OCR setup plugs into paperlane: page image in,
+// An adapter is how one kind of OCR setup plugs into sheafdoc: page image in,
 // blocks out. Everything after that (storage, extraction, chunking, the UI) only
 // sees blocks.
 //
 // To support a new kind of model, add a file that implements Adapter and calls
-// Register from init(), then run paperlane with ENGINE_KIND set to its name.
+// Register from init(), then run sheafdoc with ENGINE_KIND set to its name.
 
 import (
 	"context"
 	"slices"
 
-	"paperlane/internal/layout"
+	"sheafdoc/internal/layout"
 )
 
 type Adapter interface {

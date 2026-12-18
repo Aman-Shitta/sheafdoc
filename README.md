@@ -1,11 +1,11 @@
-# Paperlane
+# Sheafdoc
 
 An open-source, self-hosted engine that turns PDFs and scans into structured data
 you can check, and into knowledge bases you can search. A vision model reads each
 page; code then checks the numbers and shows you where every value came from.
 
 This repository is the **backend**: a Go REST API with a job queue. The web app is
-in [paperlane-web](https://github.com/Aman-Shitta/paperlane-web).
+in [sheafdoc-web](https://github.com/Aman-Shitta/sheafdoc-web).
 
 ![Reviewing a bank statement](docs/screenshots/1-bank-statement.png)
 
@@ -84,9 +84,9 @@ not been tried. The first start downloads about 4 GB in total (the models, inclu
 ## Quick start
 
 ```bash
-git clone https://github.com/Aman-Shitta/paperlane
-cd paperlane
-git clone https://github.com/Aman-Shitta/paperlane-web web   # the web app; without it only the API runs
+git clone https://github.com/Aman-Shitta/sheafdoc
+cd sheafdoc
+git clone https://github.com/Aman-Shitta/sheafdoc-web web   # the web app; without it only the API runs
 
 python3 -m venv .venv && .venv/bin/pip install -r services/layout/requirements.txt
 ollama pull ibm/granite4                                       # fills in fields
@@ -98,7 +98,7 @@ It creates `.env` with a random admin token, starts the databases and the model
 servers, builds the app, and prints a link that signs you in:
 
 ```
-Ready:  http://127.0.0.1:8700/#key=pl_...
+Ready:  http://127.0.0.1:8700/#key=sd_...
 ```
 
 The first start downloads GLM-OCR (about 1.4 GB, by `llama-server`) and the layout
@@ -169,7 +169,7 @@ ENGINE=chandra ./scripts/start.sh
 
 ## Keys and accounts
 
-- **API key** (`pl_...`): signs in to the app and calls the API (`X-API-Key`).
+- **API key** (`sd_...`): signs in to the app and calls the API (`X-API-Key`).
   The first run creates an account called `local`; its key is in `.run/local.key`.
 - **Admin token** (`ADMIN_TOKEN` in `.env`): only for the Customers page and
   `/admin/v1`. It is not an API key.
